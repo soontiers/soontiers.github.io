@@ -1,476 +1,763 @@
-import React, { useState, useEffect } from 'react';
-import { Trash2, Plus, LogOut, Lock, Search, Copy, Check } from 'lucide-react';
-
-const TIERS = ['HT1', 'LT1', 'HT2', 'LT2', 'HT3', 'LT3', 'HT4', 'LT4', 'HT5', 'LT5'];
-
-const TIER_COLORS = {
-  'HT1': '#DC2626',
-  'LT1': '#EF4444',
-  'HT2': '#D97706',
-  'LT2': '#F59E0B',
-  'HT3': '#059669',
-  'LT3': '#10B981',
-  'HT4': '#1D4ED8',
-  'LT4': '#3B82F6',
-  'HT5': '#4B5563',
-  'LT5': '#6B7280'
-};
-
-export default function SoonTiers() {
-  const [isLoggedIn, setIsLoggedIn] = useState(false);
-  const [username, setUsername] = useState('');
-  const [password, setPassword] = useState('');
-  const [members, setMembers] = useState({});
-  const [newMember, setNewMember] = useState('');
-  const [selectedTier, setSelectedTier] = useState('HT1');
-  const [error, setError] = useState('');
-  const [showLogin, setShowLogin] = useState(false);
-  const [searchTerm, setSearchTerm] = useState('');
-  const [selectedPlayer, setSelectedPlayer] = useState(null);
-  const [showApiInfo, setShowApiInfo] = useState(false);
-  const [copied, setCopied] = useState(false);
-
-  // Load data from storage on mount
-  useEffect(() => {
-    const loadData = async () => {
-      try {
-        const result = await window.storage.get('soontiers-members');
-        if (result && result.value) {
-          setMembers(JSON.parse(result.value));
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SoonTiers - Vanilla Rankings</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
         }
-      } catch (error) {
-        console.log('No saved data found');
-      }
-    };
-    loadData();
-  }, []);
 
-  // Save data to storage whenever members change
-  useEffect(() => {
-    const saveData = async () => {
-      try {
-        await window.storage.set('soontiers-members', JSON.stringify(members));
-      } catch (error) {
-        console.error('Failed to save data:', error);
-      }
-    };
-    if (Object.keys(members).length > 0) {
-      saveData();
-    }
-  }, [members]);
+        body {
+            font-family: system-ui, -apple-system, sans-serif;
+            background-color: #0a0a0a;
+            color: white;
+            min-height: 100vh;
+        }
 
-  const handleLogin = () => {
-    if (username === 'bnana169' && password === 'soontierspass67') {
-      setIsLoggedIn(true);
-      setShowLogin(false);
-      setError('');
-    } else {
-      setError('Invalid credentials');
-    }
-  };
+        .header {
+            background-color: #1a1a1a;
+            border-bottom: 1px solid #2a2a2a;
+            position: sticky;
+            top: 0;
+            z-index: 50;
+        }
 
-  const addMember = () => {
-    if (newMember.trim()) {
-      setMembers(prev => ({
-        ...prev,
-        [newMember.trim()]: selectedTier
-      }));
-      setNewMember('');
-    }
-  };
+        .header-content {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 12px 16px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
 
-  const removeMember = (name) => {
-    setMembers(prev => {
-      const updated = { ...prev };
-      delete updated[name];
-      return updated;
-    });
-  };
+        .header-left {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
 
-  const getSortedMembers = () => {
-    const sorted = [];
-    TIERS.forEach(tier => {
-      Object.entries(members)
-        .filter(([_, t]) => t === tier)
-        .forEach(([name]) => sorted.push({ name, tier }));
-    });
-    return sorted;
-  };
+        h1 {
+            font-size: 24px;
+            font-weight: bold;
+        }
 
-  const filteredMembers = getSortedMembers().filter(m => 
-    m.name.toLowerCase().includes(searchTerm.toLowerCase())
-  );
+        .badge {
+            background-color: #9333ea;
+            padding: 4px 8px;
+            font-size: 12px;
+            font-weight: bold;
+            border-radius: 4px;
+        }
 
-  const getMembersByTier = (tier) => {
-    return Object.entries(members)
-      .filter(([_, t]) => t === tier)
-      .map(([name]) => name);
-  };
+        .btn {
+            padding: 8px 16px;
+            background-color: #2a2a2a;
+            border: none;
+            border-radius: 4px;
+            color: white;
+            cursor: pointer;
+            font-size: 14px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
 
-  const getRankForPlayer = (playerName) => {
-    const allMembers = getSortedMembers();
-    return allMembers.findIndex(m => m.name === playerName) + 1;
-  };
+        .btn:hover {
+            background-color: #3a3a3a;
+        }
 
-  const copyApiUrl = () => {
-    navigator.clipboard.writeText('https://your-site.com/api/tiers');
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-  };
+        .btn-api {
+            background-color: #2563eb;
+        }
 
-  return (
-    <div className="min-h-screen bg-gray-950 text-white">
-      {/* Header */}
-      <div className="bg-gray-900 border-b border-gray-800 sticky top-0 z-50">
-        <div className="max-w-6xl mx-auto px-4 py-3 flex justify-between items-center">
-          <div className="flex items-center gap-3">
-            <h1 className="text-2xl font-bold">SOONTIERS</h1>
-            <span className="px-2 py-1 bg-purple-600 text-xs font-bold rounded">VANILLA</span>
-          </div>
-          <div className="flex items-center gap-2">
-            {isLoggedIn && (
-              <button
-                onClick={() => setShowApiInfo(true)}
-                className="px-3 py-2 bg-blue-600 hover:bg-blue-700 rounded text-xs font-bold"
-              >
-                API
-              </button>
-            )}
-            {!isLoggedIn ? (
-              <button
-                onClick={() => setShowLogin(true)}
-                className="px-4 py-2 bg-gray-800 hover:bg-gray-700 rounded text-sm flex items-center gap-2"
-              >
-                <Lock size={16} />
-                Login
-              </button>
-            ) : (
-              <button
-                onClick={() => setIsLoggedIn(false)}
-                className="px-4 py-2 bg-gray-800 hover:bg-gray-700 rounded text-sm flex items-center gap-2"
-              >
-                <LogOut size={16} />
-                Logout
-              </button>
-            )}
-          </div>
+        .btn-api:hover {
+            background-color: #1d4ed8;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 16px;
+        }
+
+        .search-box {
+            position: relative;
+            margin-bottom: 16px;
+        }
+
+        .search-box input {
+            width: 100%;
+            padding: 8px 8px 8px 40px;
+            background-color: #1a1a1a;
+            border: 1px solid #2a2a2a;
+            border-radius: 4px;
+            color: white;
+            font-size: 14px;
+        }
+
+        .search-icon {
+            position: absolute;
+            left: 12px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: #666;
+        }
+
+        .card {
+            background-color: #1a1a1a;
+            border: 1px solid #2a2a2a;
+            border-radius: 8px;
+            margin-bottom: 16px;
+        }
+
+        .card-header {
+            padding: 12px 16px;
+            border-bottom: 1px solid #2a2a2a;
+        }
+
+        .card-header h2 {
+            font-weight: bold;
+            font-size: 16px;
+        }
+
+        .card-header p {
+            color: #999;
+            font-size: 12px;
+            margin-top: 4px;
+        }
+
+        .rankings-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+            gap: 12px;
+            padding: 12px;
+        }
+
+        .player-card {
+            background-color: #2a2a2a;
+            border: 1px solid #3a3a3a;
+            border-radius: 8px;
+            padding: 12px;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+
+        .player-card:hover {
+            background-color: #333;
+        }
+
+        .player-content {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .avatar {
+            width: 48px;
+            height: 48px;
+            background-color: #3a3a3a;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+            font-weight: bold;
+            color: #666;
+        }
+
+        .player-info {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .player-name {
+            font-weight: 600;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .player-meta {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-top: 4px;
+        }
+
+        .tier-badge {
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-size: 12px;
+            font-weight: bold;
+        }
+
+        .rank {
+            color: #999;
+            font-size: 12px;
+        }
+
+        .empty-state {
+            padding: 64px 16px;
+            text-align: center;
+            color: #666;
+        }
+
+        .modal {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background-color: rgba(0, 0, 0, 0.8);
+            z-index: 100;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+        }
+
+        .modal.active {
+            display: flex;
+        }
+
+        .modal-content {
+            background-color: #1a1a1a;
+            border: 1px solid #2a2a2a;
+            border-radius: 8px;
+            width: 100%;
+            max-width: 400px;
+        }
+
+        .modal-header {
+            padding: 12px 16px;
+            border-bottom: 1px solid #2a2a2a;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .modal-close {
+            background: none;
+            border: none;
+            color: #999;
+            font-size: 24px;
+            cursor: pointer;
+            padding: 0;
+            width: 32px;
+            height: 32px;
+        }
+
+        .modal-close:hover {
+            color: white;
+        }
+
+        .modal-body {
+            padding: 16px;
+        }
+
+        .form-group {
+            margin-bottom: 12px;
+        }
+
+        .form-group label {
+            display: block;
+            color: #999;
+            font-size: 14px;
+            margin-bottom: 4px;
+        }
+
+        .form-group input,
+        .form-group select {
+            width: 100%;
+            padding: 8px 12px;
+            background-color: #2a2a2a;
+            border: 1px solid #3a3a3a;
+            border-radius: 4px;
+            color: white;
+            font-size: 14px;
+        }
+
+        .btn-primary {
+            width: 100%;
+            background-color: #9333ea;
+            padding: 8px;
+            border: none;
+            border-radius: 4px;
+            color: white;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        .btn-primary:hover {
+            background-color: #7c3aed;
+        }
+
+        .error {
+            background-color: rgba(239, 68, 68, 0.2);
+            border: 1px solid rgba(239, 68, 68, 0.5);
+            color: #fca5a5;
+            padding: 12px;
+            border-radius: 4px;
+            font-size: 14px;
+            margin-bottom: 12px;
+        }
+
+        .admin-panel {
+            display: none;
+        }
+
+        .admin-panel.active {
+            display: block;
+        }
+
+        .add-player-form {
+            background-color: #2a2a2a;
+            padding: 12px;
+            border-radius: 8px;
+            margin-bottom: 16px;
+        }
+
+        .add-player-form h3 {
+            font-size: 14px;
+            margin-bottom: 12px;
+        }
+
+        .form-row {
+            display: flex;
+            gap: 8px;
+        }
+
+        .form-row input {
+            flex: 1;
+        }
+
+        .btn-green {
+            background-color: #16a34a;
+            padding: 8px 16px;
+            border: none;
+            border-radius: 4px;
+            color: white;
+            font-weight: bold;
+            cursor: pointer;
+            font-size: 14px;
+        }
+
+        .btn-green:hover {
+            background-color: #15803d;
+        }
+
+        .tiers-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+            gap: 8px;
+        }
+
+        .tier-column {
+            background-color: #2a2a2a;
+            border-radius: 8px;
+            overflow: hidden;
+        }
+
+        .tier-header {
+            padding: 8px;
+            text-align: center;
+            color: white;
+            font-weight: bold;
+            font-size: 14px;
+        }
+
+        .tier-members {
+            padding: 8px;
+        }
+
+        .tier-member {
+            background-color: #1a1a1a;
+            border-radius: 4px;
+            padding: 8px;
+            margin-bottom: 4px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 12px;
+        }
+
+        .tier-member span {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .btn-delete {
+            background: none;
+            border: none;
+            color: #ef4444;
+            cursor: pointer;
+            padding: 4px;
+        }
+
+        .btn-delete:hover {
+            color: #dc2626;
+        }
+
+        .profile-avatar {
+            width: 128px;
+            height: 128px;
+            background-color: #2a2a2a;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 64px;
+            font-weight: bold;
+            color: #666;
+            margin: 0 auto 12px;
+        }
+
+        .profile-name {
+            font-size: 20px;
+            font-weight: bold;
+            margin-bottom: 4px;
+            text-align: center;
+        }
+
+        .profile-rank {
+            color: #999;
+            font-size: 14px;
+            margin-bottom: 12px;
+            text-align: center;
+        }
+
+        .profile-link {
+            color: #60a5fa;
+            font-size: 14px;
+            margin-bottom: 12px;
+            text-align: center;
+            text-decoration: none;
+        }
+
+        .profile-link:hover {
+            color: #93c5fd;
+            text-decoration: underline;
+        }
+
+        .profile-tier {
+            text-align: center;
+            padding: 8px 24px;
+            border-radius: 8px;
+            font-weight: bold;
+            display: inline-block;
+        }
+
+        @media (max-width: 768px) {
+            .tiers-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Header -->
+    <div class="header">
+        <div class="header-content">
+            <div class="header-left">
+                <h1>SOONTIERS</h1>
+                <span class="badge">VANILLA</span>
+            </div>
+            <div style="display: flex; gap: 8px;">
+                <button class="btn btn-api" id="apiBtn" style="display: none;">API</button>
+                <button class="btn" id="loginBtn">
+                    🔒 Login
+                </button>
+                <button class="btn" id="logoutBtn" style="display: none;">
+                    🚪 Logout
+                </button>
+            </div>
         </div>
-      </div>
-
-      <div className="max-w-6xl mx-auto px-4 py-4">
-        {/* Search */}
-        <div className="mb-4">
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500" size={18} />
-            <input
-              type="text"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Search players..."
-              className="w-full pl-10 pr-4 py-2 bg-gray-900 border border-gray-800 rounded text-white text-sm"
-            />
-          </div>
-        </div>
-
-        {/* Rankings */}
-        <div className="bg-gray-900 rounded border border-gray-800 mb-4">
-          <div className="px-4 py-3 border-b border-gray-800">
-            <h2 className="font-bold">Rankings</h2>
-            <p className="text-gray-400 text-xs">Total: {Object.keys(members).length} players</p>
-          </div>
-          <div>
-            {filteredMembers.length === 0 ? (
-              <div className="px-4 py-8 text-center text-gray-500 text-sm">
-                {Object.keys(members).length === 0 ? 'No players yet' : 'No results found'}
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 p-3">
-                {filteredMembers.map((member, index) => (
-                  <div 
-                    key={member.name} 
-                    className="bg-gray-800 rounded p-3 hover:bg-gray-750 cursor-pointer border border-gray-700"
-                    onClick={() => setSelectedPlayer(member)}
-                  >
-                    <div className="flex items-center gap-3">
-                      <div className="w-12 h-12 rounded bg-gray-700 flex items-center justify-center text-2xl font-bold text-gray-400">
-                        {member.name.charAt(0).toUpperCase()}
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <div className="font-semibold truncate">{member.name}</div>
-                        <div className="flex items-center gap-2 mt-1">
-                          <span 
-                            className="px-2 py-0.5 rounded text-white text-xs font-bold"
-                            style={{ backgroundColor: TIER_COLORS[member.tier] }}
-                          >
-                            {member.tier}
-                          </span>
-                          <span className="text-gray-400 text-xs">#{index + 1}</span>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* Admin Panel */}
-        {isLoggedIn && (
-          <div className="bg-gray-900 rounded border border-gray-800">
-            <div className="px-4 py-3 border-b border-gray-800">
-              <h2 className="font-bold">Admin Panel</h2>
-            </div>
-            <div className="p-4">
-              {/* Add Member */}
-              <div className="mb-4 p-3 bg-gray-800 rounded">
-                <h3 className="text-sm font-bold mb-3">Add Player</h3>
-                <div className="space-y-2">
-                  <input
-                    type="text"
-                    value={newMember}
-                    onChange={(e) => setNewMember(e.target.value)}
-                    placeholder="Player name"
-                    className="w-full px-3 py-2 bg-gray-900 border border-gray-700 rounded text-sm"
-                  />
-                  <div className="flex gap-2">
-                    <select
-                      value={selectedTier}
-                      onChange={(e) => setSelectedTier(e.target.value)}
-                      className="flex-1 px-3 py-2 bg-gray-900 border border-gray-700 rounded text-sm"
-                    >
-                      {TIERS.map(tier => (
-                        <option key={tier} value={tier}>{tier}</option>
-                      ))}
-                    </select>
-                    <button
-                      onClick={addMember}
-                      className="px-4 py-2 bg-green-600 hover:bg-green-700 rounded text-sm font-bold flex items-center gap-1"
-                    >
-                      <Plus size={16} />
-                      Add
-                    </button>
-                  </div>
-                </div>
-              </div>
-
-              {/* Tiers Grid */}
-              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2">
-                {TIERS.map(tier => {
-                  const tierMembers = getMembersByTier(tier);
-                  return (
-                    <div key={tier} className="bg-gray-800 rounded overflow-hidden">
-                      <div 
-                        className="py-2 text-center text-white text-sm font-bold"
-                        style={{ backgroundColor: TIER_COLORS[tier] }}
-                      >
-                        {tier}
-                      </div>
-                      <div className="p-2">
-                        {tierMembers.length === 0 ? (
-                          <p className="text-gray-600 text-xs text-center py-2">Empty</p>
-                        ) : (
-                          <div className="space-y-1">
-                            {tierMembers.map(member => (
-                              <div key={member} className="bg-gray-900 rounded p-2 flex justify-between items-center gap-2">
-                                <span className="text-xs truncate">{member}</span>
-                                <button
-                                  onClick={() => removeMember(member)}
-                                  className="text-red-500 hover:text-red-400 flex-shrink-0"
-                                >
-                                  <Trash2 size={14} />
-                                </button>
-                              </div>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
-        )}
-      </div>
-
-      {/* API Info Modal */}
-      {showApiInfo && (
-        <div className="fixed inset-0 bg-black/80 flex items-center justify-center p-4 z-50" onClick={() => setShowApiInfo(false)}>
-          <div className="bg-gray-900 rounded border border-gray-800 w-full max-w-2xl max-h-[90vh] overflow-auto" onClick={(e) => e.stopPropagation()}>
-            <div className="px-4 py-3 border-b border-gray-800 flex justify-between items-center sticky top-0 bg-gray-900">
-              <h2 className="font-bold">API Documentation</h2>
-              <button
-                onClick={() => setShowApiInfo(false)}
-                className="text-gray-400 hover:text-white text-2xl"
-              >
-                ×
-              </button>
-            </div>
-            <div className="p-4 space-y-4">
-              <div className="bg-gray-800 rounded p-4">
-                <h3 className="font-bold mb-2 text-sm">API Endpoint</h3>
-                <div className="bg-gray-900 rounded p-2 flex items-center justify-between">
-                  <code className="text-green-400 text-xs">GET /api/tiers</code>
-                  <button
-                    onClick={copyApiUrl}
-                    className="p-1 hover:bg-gray-800 rounded"
-                  >
-                    {copied ? <Check size={16} className="text-green-400" /> : <Copy size={16} />}
-                  </button>
-                </div>
-              </div>
-
-              <div className="bg-gray-800 rounded p-4">
-                <h3 className="font-bold mb-2 text-sm">Response Format (All Players)</h3>
-                <pre className="bg-gray-900 rounded p-3 text-xs overflow-x-auto">
-{`{
-  "players": [
-    {
-      "username": "Player1",
-      "tier": "HT1",
-      "rank": 1
-    },
-    {
-      "username": "Player2",
-      "tier": "LT1",
-      "rank": 2
-    }
-  ]
-}`}
-                </pre>
-              </div>
-
-              <div className="bg-gray-800 rounded p-4">
-                <h3 className="font-bold mb-2 text-sm">Single Player Query</h3>
-                <div className="bg-gray-900 rounded p-2 mb-2">
-                  <code className="text-green-400 text-xs">GET /api/tiers?player=USERNAME</code>
-                </div>
-                <pre className="bg-gray-900 rounded p-3 text-xs overflow-x-auto">
-{`{
-  "username": "Player1",
-  "tier": "HT1",
-  "rank": 1,
-  "found": true
-}`}
-                </pre>
-              </div>
-
-              <div className="bg-blue-900/30 border border-blue-500/50 rounded p-4">
-                <h3 className="font-bold mb-2 text-sm text-blue-300">For Minecraft Mod Development</h3>
-                <p className="text-xs text-gray-300 mb-2">Your mod should:</p>
-                <ul className="text-xs text-gray-400 space-y-1 list-disc list-inside">
-                  <li>Fetch from this API every 30-60 seconds</li>
-                  <li>Cache results to avoid rate limiting</li>
-                  <li>Display tier tags next to player names in-game</li>
-                  <li>Update automatically when website is updated</li>
-                </ul>
-              </div>
-
-              <div className="bg-yellow-900/30 border border-yellow-500/50 rounded p-4">
-                <h3 className="font-bold mb-2 text-sm text-yellow-300">Deployment Notes</h3>
-                <p className="text-xs text-gray-300">To make this work with your mod, deploy to:</p>
-                <ul className="text-xs text-gray-400 space-y-1 mt-2 list-disc list-inside">
-                  <li><strong>Vercel:</strong> Free, supports API routes, automatic HTTPS</li>
-                  <li><strong>Netlify:</strong> Free, serverless functions available</li>
-                  <li><strong>Railway:</strong> Free tier, full backend support</li>
-                </ul>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Player Profile Modal */}
-      {selectedPlayer && (
-        <div className="fixed inset-0 bg-black/80 flex items-center justify-center p-4 z-50" onClick={() => setSelectedPlayer(null)}>
-          <div className="bg-gray-900 rounded border border-gray-800 w-full max-w-sm" onClick={(e) => e.stopPropagation()}>
-            <div className="px-4 py-3 border-b border-gray-800 flex justify-between items-center">
-              <h2 className="font-bold">Player Profile</h2>
-              <button
-                onClick={() => setSelectedPlayer(null)}
-                className="text-gray-400 hover:text-white text-2xl"
-              >
-                ×
-              </button>
-            </div>
-            <div className="p-6 flex flex-col items-center">
-              <div className="w-32 h-32 rounded bg-gray-800 flex items-center justify-center text-6xl font-bold text-gray-400 mb-3">
-                {selectedPlayer.name.charAt(0).toUpperCase()}
-              </div>
-              <h3 className="text-xl font-bold mb-1">{selectedPlayer.name}</h3>
-              <div className="text-gray-400 text-sm mb-3">Rank #{getRankForPlayer(selectedPlayer.name)}</div>
-              <a 
-                href={`https://namemc.com/profile/${selectedPlayer.name}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-blue-400 hover:text-blue-300 text-sm mb-3 hover:underline"
-              >
-                View on NameMC
-              </a>
-              <div 
-                className="px-6 py-2 rounded text-white font-bold"
-                style={{ backgroundColor: TIER_COLORS[selectedPlayer.tier] }}
-              >
-                {selectedPlayer.tier}
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Login Modal */}
-      {showLogin && (
-        <div className="fixed inset-0 bg-black/80 flex items-center justify-center p-4 z-50">
-          <div className="bg-gray-900 rounded border border-gray-800 w-full max-w-sm">
-            <div className="px-4 py-3 border-b border-gray-800 flex justify-between items-center">
-              <h2 className="font-bold">Login</h2>
-              <button
-                onClick={() => {
-                  setShowLogin(false);
-                  setError('');
-                }}
-                className="text-gray-400 hover:text-white text-2xl"
-              >
-                ×
-              </button>
-            </div>
-            <div className="p-4 space-y-3">
-              <div>
-                <label className="block text-sm text-gray-400 mb-1">Username</label>
-                <input
-                  type="text"
-                  value={username}
-                  onChange={(e) => setUsername(e.target.value)}
-                  className="w-full px-3 py-2 bg-gray-800 border border-gray-700 rounded text-sm"
-                />
-              </div>
-              <div>
-                <label className="block text-sm text-gray-400 mb-1">Password</label>
-                <input
-                  type="password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  onKeyPress={(e) => e.key === 'Enter' && handleLogin()}
-                  className="w-full px-3 py-2 bg-gray-800 border border-gray-700 rounded text-sm"
-                />
-              </div>
-              {error && (
-                <div className="bg-red-900/30 border border-red-500/50 text-red-300 px-3 py-2 rounded text-sm">
-                  {error}
-                </div>
-              )}
-              <button
-                onClick={handleLogin}
-                className="w-full bg-purple-600 hover:bg-purple-700 text-white font-bold py-2 rounded flex items-center justify-center gap-2"
-              >
-                <Lock size={16} />
-                Login
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
-  );
-}
+
+    <!-- Main Container -->
+    <div class="container">
+        <!-- Search -->
+        <div class="search-box">
+            <span class="search-icon">🔍</span>
+            <input type="text" id="searchInput" placeholder="Search players...">
+        </div>
+
+        <!-- Rankings -->
+        <div class="card">
+            <div class="card-header">
+                <h2>Rankings</h2>
+                <p>Total: <span id="totalPlayers">0</span> players</p>
+            </div>
+            <div id="rankingsContainer">
+                <div class="empty-state">
+                    <p>No players yet</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Admin Panel -->
+        <div class="card admin-panel" id="adminPanel">
+            <div class="card-header">
+                <h2>Admin Panel</h2>
+            </div>
+            <div style="padding: 16px;">
+                <div class="add-player-form">
+                    <h3>Add Player</h3>
+                    <div class="form-group">
+                        <input type="text" id="newPlayerName" placeholder="Player name">
+                    </div>
+                    <div class="form-row">
+                        <select id="newPlayerTier">
+                            <option value="HT1">HT1</option>
+                            <option value="LT1">LT1</option>
+                            <option value="HT2">HT2</option>
+                            <option value="LT2">LT2</option>
+                            <option value="HT3">HT3</option>
+                            <option value="LT3">LT3</option>
+                            <option value="HT4">HT4</option>
+                            <option value="LT4">LT4</option>
+                            <option value="HT5">HT5</option>
+                            <option value="LT5">LT5</option>
+                        </select>
+                        <button class="btn-green" id="addPlayerBtn">➕ Add</button>
+                    </div>
+                </div>
+                <div class="tiers-grid" id="tiersGrid"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Login Modal -->
+    <div class="modal" id="loginModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>Login</h2>
+                <button class="modal-close" onclick="closeModal('loginModal')">×</button>
+            </div>
+            <div class="modal-body">
+                <div id="loginError" class="error" style="display: none;"></div>
+                <div class="form-group">
+                    <label>Username</label>
+                    <input type="text" id="username">
+                </div>
+                <div class="form-group">
+                    <label>Password</label>
+                    <input type="password" id="password">
+                </div>
+                <button class="btn-primary" id="loginSubmit">🔒 Login</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Profile Modal -->
+    <div class="modal" id="profileModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>Player Profile</h2>
+                <button class="modal-close" onclick="closeModal('profileModal')">×</button>
+            </div>
+            <div class="modal-body" style="text-align: center;">
+                <div class="profile-avatar" id="profileAvatar"></div>
+                <div class="profile-name" id="profileName"></div>
+                <div class="profile-rank" id="profileRank"></div>
+                <a href="#" class="profile-link" id="profileLink" target="_blank">View on NameMC</a>
+                <div style="display: flex; justify-content: center; margin-top: 12px;">
+                    <span class="profile-tier" id="profileTier"></span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const TIERS = ['HT1', 'LT1', 'HT2', 'LT2', 'HT3', 'LT3', 'HT4', 'LT4', 'HT5', 'LT5'];
+        const TIER_COLORS = {
+            'HT1': '#DC2626', 'LT1': '#EF4444',
+            'HT2': '#D97706', 'LT2': '#F59E0B',
+            'HT3': '#059669', 'LT3': '#10B981',
+            'HT4': '#1D4ED8', 'LT4': '#3B82F6',
+            'HT5': '#4B5563', 'LT5': '#6B7280'
+        };
+
+        let members = {};
+        let isLoggedIn = false;
+
+        // Load data from localStorage
+        function loadData() {
+            const saved = localStorage.getItem('soontiers-members');
+            if (saved) {
+                members = JSON.parse(saved);
+            }
+        }
+
+        // Save data to localStorage
+        function saveData() {
+            localStorage.setItem('soontiers-members', JSON.stringify(members));
+        }
+
+        // Render rankings
+        function renderRankings(filter = '') {
+            const container = document.getElementById('rankingsContainer');
+            const sorted = getSortedMembers();
+            const filtered = filter ? sorted.filter(m => m.name.toLowerCase().includes(filter.toLowerCase())) : sorted;
+
+            document.getElementById('totalPlayers').textContent = Object.keys(members).length;
+
+            if (filtered.length === 0) {
+                container.innerHTML = '<div class="empty-state"><p>' + 
+                    (Object.keys(members).length === 0 ? 'No players yet' : 'No results found') + 
+                    '</p></div>';
+                return;
+            }
+
+            container.innerHTML = '<div class="rankings-grid">' + filtered.map((m, i) => `
+                <div class="player-card" onclick="showProfile('${m.name}')">
+                    <div class="player-content">
+                        <div class="avatar">${m.name.charAt(0).toUpperCase()}</div>
+                        <div class="player-info">
+                            <div class="player-name">${m.name}</div>
+                            <div class="player-meta">
+                                <span class="tier-badge" style="background-color: ${TIER_COLORS[m.tier]}">${m.tier}</span>
+                                <span class="rank">#${i + 1}</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `).join('') + '</div>';
+        }
+
+        // Get sorted members
+        function getSortedMembers() {
+            const sorted = [];
+            TIERS.forEach(tier => {
+                Object.entries(members).filter(([_, t]) => t === tier).forEach(([name]) => {
+                    sorted.push({ name, tier });
+                });
+            });
+            return sorted;
+        }
+
+        // Render admin tiers grid
+        function renderTiersGrid() {
+            const grid = document.getElementById('tiersGrid');
+            grid.innerHTML = TIERS.map(tier => {
+                const tierMembers = Object.entries(members).filter(([_, t]) => t === tier).map(([name]) => name);
+                return `
+                    <div class="tier-column">
+                        <div class="tier-header" style="background-color: ${TIER_COLORS[tier]}">${tier}</div>
+                        <div class="tier-members">
+                            ${tierMembers.length === 0 ? '<p style="color: #666; font-size: 12px; text-align: center; padding: 8px;">Empty</p>' : 
+                            tierMembers.map(name => `
+                                <div class="tier-member">
+                                    <span>${name}</span>
+                                    <button class="btn-delete" onclick="removeMember('${name}')">🗑️</button>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // Add member
+        function addMember() {
+            const name = document.getElementById('newPlayerName').value.trim();
+            const tier = document.getElementById('newPlayerTier').value;
+            if (name) {
+                members[name] = tier;
+                saveData();
+                document.getElementById('newPlayerName').value = '';
+                renderRankings();
+                renderTiersGrid();
+            }
+        }
+
+        // Remove member
+        function removeMember(name) {
+            delete members[name];
+            saveData();
+            renderRankings();
+            renderTiersGrid();
+        }
+
+        // Show profile
+        function showProfile(name) {
+            const tier = members[name];
+            const rank = getSortedMembers().findIndex(m => m.name === name) + 1;
+            
+            document.getElementById('profileAvatar').textContent = name.charAt(0).toUpperCase();
+            document.getElementById('profileName').textContent = name;
+            document.getElementById('profileRank').textContent = `Rank #${rank}`;
+            document.getElementById('profileLink').href = `https://namemc.com/profile/${name}`;
+            document.getElementById('profileTier').textContent = tier;
+            document.getElementById('profileTier').style.backgroundColor = TIER_COLORS[tier];
+            
+            openModal('profileModal');
+        }
+
+        // Modal functions
+        function openModal(id) {
+            document.getElementById(id).classList.add('active');
+        }
+
+        function closeModal(id) {
+            document.getElementById(id).classList.remove('active');
+        }
+
+        // Login
+        function handleLogin() {
+            const username = document.getElementById('username').value;
+            const password = document.getElementById('password').value;
+            
+            if (username === 'bnana169' && password === 'soontierspass67') {
+                isLoggedIn = true;
+                document.getElementById('loginBtn').style.display = 'none';
+                document.getElementById('logoutBtn').style.display = 'flex';
+                document.getElementById('apiBtn').style.display = 'flex';
+                document.getElementById('adminPanel').classList.add('active');
+                closeModal('loginModal');
+                renderTiersGrid();
+            } else {
+                document.getElementById('loginError').textContent = 'Invalid credentials';
+                document.getElementById('loginError').style.display = 'block';
+            }
+        }
+
+        // Event listeners
+        document.getElementById('loginBtn').addEventListener('click', () => openModal('loginModal'));
+        document.getElementById('logoutBtn').addEventListener('click', () => {
+            isLoggedIn = false;
+            document.getElementById('loginBtn').style.display = 'flex';
+            document.getElementById('logoutBtn').style.display = 'none';
+            document.getElementById('apiBtn').style.display = 'none';
+            document.getElementById('adminPanel').classList.remove('active');
+        });
+        document.getElementById('loginSubmit').addEventListener('click', handleLogin);
+        document.getElementById('password').addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') handleLogin();
+        });
+        document.getElementById('addPlayerBtn').addEventListener('click', addMember);
+        document.getElementById('newPlayerName').addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') addMember();
+        });
+        document.getElementById('searchInput').addEventListener('input', (e) => {
+            renderRankings(e.target.value);
+        });
+
+        // Close modals on background click
+        document.querySelectorAll('.modal').forEach(modal => {
+            modal.addEventListener('click', (e) => {
+                if (e.target === modal) {
+                    closeModal(modal.id);
+                }
+            });
+        });
+
+        // Initialize
+        loadData();
+        renderRankings();
+    </script>
+</body>
+</html>
